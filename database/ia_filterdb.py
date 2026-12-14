@@ -8,6 +8,7 @@ from pyrogram.file_id import FileId
 from pymongo.errors import DuplicateKeyError, PyMongoError
 from database.file_collections import active_file_collections, col, sec_col
 from database import indexing_checkpoints as checkpoint_store
+from database.media_names import is_nameless_audio, resolve_file_name
 from database.search_repository import clear_search_cache
 from info import (
     ALLOWED_EXTENSIONS,
@@ -27,7 +28,7 @@ async def save_file(media):
     """Save file in the database."""
     
     file_id = unpack_new_file_id(media.file_id)
-    file_name = clean_file_name(media.file_name)
+    file_name = clean_file_name(resolve_file_name(media))
     
     file = {
         'file_id': file_id,
@@ -182,6 +183,13 @@ def unpack_new_file_id(new_file_id):
         )
     )
     return file_id
+
+
+def is_allowed_media(media):
+    """Extension filter for media; nameless audio is always allowed."""
+    if not FILTER_BY_EXTENSION or is_nameless_audio(media):
+        return True
+    return is_allowed_file(getattr(media, "file_name", None))
 
 
 def is_allowed_file(file_name):

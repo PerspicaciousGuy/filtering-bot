@@ -7,7 +7,7 @@ from pyrogram.errors import FloodWait, MessageNotModified, RPCError
 from pymongo.errors import PyMongoError
 
 from database.ia_filterdb import (
-    is_allowed_file,
+    is_allowed_media,
     save_file,
 )
 from database.indexing_checkpoints import (
@@ -25,7 +25,6 @@ from EbookGuy.features.indexing.progress import (
     rate_limit_text,
 )
 from EbookGuy.shared.markup import single_button_markup
-from info import FILTER_BY_EXTENSION
 from utils import temp
 
 
@@ -111,7 +110,7 @@ async def _save_media(message, state):
     media = _get_supported_media(message, state.stats)
     if media is None:
         return
-    if FILTER_BY_EXTENSION and not is_allowed_file(getattr(media, "file_name", "")):
+    if not is_allowed_media(media):
         state.stats["filtered"] += 1
         return
     media.caption = message.caption
