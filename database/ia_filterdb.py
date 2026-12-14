@@ -8,7 +8,7 @@ from pyrogram.file_id import FileId
 from pymongo.errors import DuplicateKeyError, PyMongoError
 from database.file_collections import active_file_collections, col, sec_col
 from database import indexing_checkpoints as checkpoint_store
-from database.media_names import is_nameless_audio, resolve_file_name
+from database.media_names import audio_tags, is_nameless_audio, resolve_file_name
 from database.search_repository import clear_search_cache
 from info import (
     ALLOWED_EXTENSIONS,
@@ -37,6 +37,9 @@ async def save_file(media):
         'caption': media.caption.html if media.caption else None
     }
 
+    if audio_tags(media) and await _rename_saved_file(file_id, file_name):
+        return False, 0
+
     if await is_file_already_saved(file_id, file_name):
         return False, 0
 
@@ -61,6 +64,22 @@ async def save_file(media):
         else:
             logger.error("The file database is full and no secondary database is configured")
             return False, 2
+
+async def _rename_saved_file(file_id, file_name):
+    """Update the stored name of an already indexed file; True if it exists."""
+    for collection in active_file_collections():
+        existing = await collection.find_one({'file_id': file_id})
+        if not existing:
+            continue
+        if existing.get('file_name') != file_name:
+            await collection.update_one(
+                {'_id': existing['_id']},
+                {'$set': {'file_name': file_name}},
+            )
+            clear_search_cache()
+            logger.info("Renamed %s to %s", existing.get('file_name'), file_name)
+        return True
+    return False
 
 def clean_file_name(file_name):
     """Clean and format the file name."""

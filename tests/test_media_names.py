@@ -17,10 +17,27 @@ def audio(**kwargs):
 
 
 class ResolveFileNameTests(unittest.TestCase):
-    def test_keeps_existing_file_name(self):
+    def test_keeps_file_name_without_audio_tags(self):
+        self.assertEqual(resolve_file_name(audio(file_name="book.m4b")), "book.m4b")
+
+    def test_prepends_audio_tags_to_file_name(self):
         self.assertEqual(
-            resolve_file_name(audio(file_name="book.m4b", title="x")),
-            "book.m4b",
+            resolve_file_name(audio(
+                file_name="LittleStranger_ep7.m4b",
+                title="Little Stranger",
+                performer="Leigh Rivers",
+            )),
+            "Leigh Rivers - Little Stranger LittleStranger_ep7.m4b",
+        )
+
+    def test_does_not_repeat_tags_already_in_file_name(self):
+        self.assertEqual(
+            resolve_file_name(audio(
+                file_name="Leigh Rivers - Little Stranger.m4b",
+                title="Little Stranger",
+                performer="Leigh Rivers",
+            )),
+            "Leigh Rivers - Little Stranger.m4b",
         )
 
     def test_builds_name_from_performer_and_title(self):
