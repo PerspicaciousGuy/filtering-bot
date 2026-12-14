@@ -33,25 +33,30 @@ class SearchRequest:
         return min(self.max_results, remaining)
 
 
-def _compile_search_regex(query: str) -> re.Pattern | str:
-    normalized_query = query.strip()
-    if not normalized_query:
+SEPARATOR_CLASS = r"[\s\.\+\-_]"
+_SEPARATOR_RUN = re.compile(SEPARATOR_CLASS + "+")
+
+
+def _word_pattern(word: str) -> str:
+    """Match a word literally, allowing separators between its letters.
+
+    "littlestranger" then also finds "Little Stranger" and "Little_Stranger".
+    """
+    return (SEPARATOR_CLASS + "*").join(re.escape(char) for char in word)
+
+
+def _compile_search_regex(query: str) -> re.Pattern:
+    words = [word for word in _SEPARATOR_RUN.split(query.strip()) if word]
+    if not words:
         raw_pattern = "."
-    elif " " not in normalized_query:
-        raw_pattern = (
-            r"(\b|[\.\+\-_])"
-            + normalized_query
-            + r"(\b|[\.\+\-_])"
-        )
+    elif len(words) == 1:
+        boundary = r"(\b|[\.\+\-_])"
+        raw_pattern = boundary + _word_pattern(words[0]) + boundary
     else:
-        raw_pattern = normalized_query.replace(
-            " ",
-            r".*[\s\.\+\-_]",
-        )
-    try:
-        return re.compile(raw_pattern, flags=re.IGNORECASE)
-    except re.error:
-        return normalized_query
+        # Words may follow each other directly ("LittleStranger") or with
+        # any text in between ("Little Big Stranger").
+        raw_pattern = ".*".join(_word_pattern(word) for word in words)
+    return re.compile(raw_pattern, flags=re.IGNORECASE)
 
 
 def _build_search_filter(
